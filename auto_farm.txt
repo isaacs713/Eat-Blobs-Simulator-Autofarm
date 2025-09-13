@@ -1,0 +1,62 @@
+local Players = game:GetService("Players")
+local PathfindingService = game:GetService("PathfindingService")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer;
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local rootPart = character:WaitForChild("HumanoidRootPart")
+local oldTick = 0;
+local cooldown = 1;
+local function getClosestOrb()
+	local orbs = {}
+	for _, thing in ipairs(workspace:GetDescendants()) do
+		if thing.Name == "Orb" then
+			table.insert(orbs, thing)
+		end
+	end;
+	table.sort(orbs, function(a, b)
+		local distA = (a.Position - rootPart.Position).Magnitude;
+		local distB = (b.Position - rootPart.Position).Magnitude;
+		return distA < distB
+	end)
+	return orbs[1]
+end;
+local function isNearPlayer(position)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+			local dist = (plr.Character.HumanoidRootPart.Position - position).Magnitude;
+			if dist < 10 then
+				return true
+			end
+		end
+	end;
+	return false
+end;
+local function moveToOrb(orb)
+	if orb and orb:IsDescendantOf(workspace) then
+		local path = PathfindingService:CreatePath({
+			AgentRadius = 2,
+			AgentHeight = 5,
+			AgentCanJump = true,
+			WaypointSpacing = 4
+		})
+		path:ComputeAsync(rootPart.Position, orb.Position)
+		if path.Status == Enum.PathStatus.Success then
+			for _, waypoint in ipairs(path:GetWaypoints()) do
+				if isNearPlayer(waypoint.Position) then
+					continue
+				end;
+				humanoid:MoveTo(waypoint.Position)
+				humanoid.MoveToFinished:Wait()
+			end
+	end
+end;
+RunService.RenderStepped:Connect(function()
+	if tick() - oldTick >= cooldown then
+		local closestOrb = getClosestOrb()
+		if closestOrb then
+			moveToOrb(closestOrb)
+			oldTick = tick()
+		end
+	end
+end)
